@@ -1,0 +1,10 @@
+---
+title: A HowTo Guide Missing Its Steps
+description: Declares HowTo schema but has no steps array.
+schema: HowTo
+---
+
+This page claims HowTo structured data in its frontmatter, but it has no `steps`
+array. The JSON-LD silently downgrades to a plain Article and the HowTo rich
+result never appears. The validator flags the missing shape because the contract
+is conditional on `schema: HowTo`.

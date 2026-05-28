@@ -1,0 +1,11 @@
+---
+title: A Guide With a Subtle Shape Bug
+description: The frontmatter looks fine but uses the wrong keys.
+faq:
+  - question: What is the registration deadline?
+    answer: 90 days after arrival.
+---
+
+The FAQ above uses `question` and `answer`, but the JSON-LD generator
+destructures `q` and `a`. This FAQ would ship empty and the rich result would
+silently disappear. A style linter sees nothing wrong here.

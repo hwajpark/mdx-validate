@@ -1,0 +1,19 @@
+{
+  "$comment": "Demo config. It points at examples/content/, which deliberately contains broken files so you can see the validator catch them. Copy this to mdx-validate.config.json at your project root and point contentDir at your own MDX.",
+  "contentDir": "examples/content",
+  "extensions": [".mdx"],
+  "requiredFrontmatter": ["title", "description"],
+  "shapeContracts": [
+    { "field": "faq", "itemShape": ["q", "a"] },
+    { "field": "sources", "itemShape": ["label", "url"] },
+    { "field": "steps", "itemShape": ["name", "text"], "when": { "field": "schema", "equals": "HowTo" } },
+    { "field": "itemList", "itemShape": ["url", "name"] },
+    { "field": "definedTerms", "itemShape": ["term", "definition"] }
+  ],
+  "internalLink": {
+    "pattern": "/guides/([a-z0-9-]+)",
+    "resolveTargetsFrom": "examples/content",
+    "targetExtensions": [".mdx"],
+    "extraValidSlugs": []
+  }
+}
