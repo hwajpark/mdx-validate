@@ -27,6 +27,14 @@
   ],
   "author": "Howard Park",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hwajongpark/mdx-validate.git"
+  },
+  "homepage": "https://github.com/hwajongpark/mdx-validate#readme",
+  "bugs": {
+    "url": "https://github.com/hwajongpark/mdx-validate/issues"
+  },
   "engines": {
     "node": ">=18"
   },
