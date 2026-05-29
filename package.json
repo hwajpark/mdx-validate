@@ -1,6 +1,6 @@
 {
   "name": "mdx-validate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Catches broken content before your readers do: links that go nowhere, pages that won't compile, and frontmatter your code can no longer read. A pre-deploy check for MDX sites.",
   "type": "module",
   "bin": {
