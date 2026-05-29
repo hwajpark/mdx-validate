@@ -1,8 +1,6 @@
-<!--
-  BANNER: drop a 600x200 banner here before launch.
-  drag an image into a GitHub issue comment to get a CDN URL, then:
-  <p align="center"><img src="URL" alt="mdx-validate" width="600"></p>
--->
+<p align="center">
+  <img src="assets/social-preview.png" alt="mdx-validate — catch broken content before your readers do." width="820">
+</p>
 
 <p align="center">
   <img alt="npm version" src="https://img.shields.io/npm/v/mdx-validate?color=black">
@@ -78,7 +76,7 @@ The one file that passes, `good-guide.mdx`, is not listed. Clean files stay quie
 See it work:
 
 ```bash
-git clone https://github.com/hwajpark/mdx-validate
+git clone https://github.com/hwajongpark/mdx-validate
 cd mdx-validate
 npm install
 npm run demo
@@ -151,6 +149,10 @@ One `mdx-validate.config.json` at your project root. The included [`examples/mdx
 - It is not a style or spelling checker. For formatting and prose, use a style linter or Prettier. This checks that things are wired correctly, not that they read well.
 - It does not check that external websites are up. It only checks that your own internal links point to content you have.
 - It does not auto-fix. It shows you every break; you decide the fix.
+
+## Contributing
+
+Contributions are welcome, and the most useful kind is a class of silent break this tool does not yet catch. If you have hit one, open an issue describing it, or a pull request. The fastest way to land a fix is a reproduction in [`examples/content/`](examples/content): a small broken file plus the catch you expected. Bug reports and false positives are welcome too.
 
 ## License
 
