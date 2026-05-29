@@ -17,6 +17,21 @@ import process from "node:process";
 import matter from "gray-matter";
 import { compile } from "@mdx-js/mdx";
 
+// gray-matter ships a JavaScript frontmatter engine that runs `---js` blocks
+// through eval. This tool parses files it does not control (translator output,
+// pull requests), so executing them would be remote code execution. Disable the
+// JS engines: a `---js` file is reported as a frontmatter error, never run.
+const MATTER_OPTS = {
+  engines: {
+    javascript: () => {
+      throw new Error("JavaScript frontmatter (---js) is not allowed");
+    },
+    js: () => {
+      throw new Error("JavaScript frontmatter (---js) is not allowed");
+    },
+  },
+};
+
 function loadConfig(configPath) {
   const p = configPath || "mdx-validate.config.json";
   if (!fs.existsSync(p)) {
@@ -155,7 +170,7 @@ async function main() {
     const raw = fs.readFileSync(file, "utf8");
     let parsed;
     try {
-      parsed = matter(raw);
+      parsed = matter(raw, MATTER_OPTS);
     } catch (e) {
       allErrors.push({ rule: "FRONTMATTER", file, message: (e.message || String(e)).split("\n")[0] });
       continue;
