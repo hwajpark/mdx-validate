@@ -11,7 +11,8 @@
     "examples"
   ],
   "scripts": {
-    "demo": "node index.js --config examples/mdx-validate.config.example.json"
+    "demo": "node index.js --config examples/mdx-validate.config.example.json",
+    "test": "node test/run.js"
   },
   "keywords": [
     "mdx",
