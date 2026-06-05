@@ -57,7 +57,10 @@ function walk(dir, extensions, out = []) {
   }
   for (const e of entries) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, extensions, out);
+    if (e.isDirectory()) {
+      if (e.name === "node_modules" || e.name === ".git") continue;
+      walk(full, extensions, out);
+    }
     else if (extensions.some((ext) => e.name.endsWith(ext))) out.push(full);
   }
   return out;
@@ -74,10 +77,14 @@ function checkRequiredFrontmatter(file, data, required) {
   return errs;
 }
 
+function stripFencedCodeBlocks(body) {
+  return body.replace(/```[\s\S]*?```/g, (m) => m.replace(/[^\n]/g, " "));
+}
+
 function checkHtmlComments(file, body) {
   // A frequent breakage: an author or translator leaves an HTML comment in the
   // body. MDX does not allow <!-- -->; the page throws at render time.
-  if (/<!--[\s\S]*?-->/.test(body)) {
+  if (/<!--[\s\S]*?-->/.test(stripFencedCodeBlocks(body))) {
     return [{ rule: "HTML-COMMENT", file, message: "body contains an HTML comment <!-- ... -->; MDX rejects it (use {/* ... */} or remove)" }];
   }
   return [];
