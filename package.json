@@ -1,6 +1,6 @@
 {
   "name": "mdx-validate",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Catches broken content before your readers do: links that go nowhere, pages that won't compile, and frontmatter your code can no longer read. A pre-deploy check for MDX sites.",
   "type": "module",
   "bin": {
@@ -11,7 +11,8 @@
     "examples"
   ],
   "scripts": {
-    "demo": "node index.js --config examples/mdx-validate.config.example.json"
+    "demo": "node index.js --config examples/mdx-validate.config.example.json",
+    "test": "node --test test/mdx-validate.test.js"
   },
   "keywords": [
     "mdx",
