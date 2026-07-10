@@ -1,0 +1,16 @@
+---
+title: A Guide With an Image That Was Never Created
+description: The body references an image file that does not exist on disk.
+---
+
+An image reference is a wire too:
+
+![The registration desk](/images/guides/registration-desk-hero.jpg)
+
+That file was never created, so the page compiles cleanly and ships a broken
+image. Only the asset check catches it.
+
+Note the path contains `/guides/` and the link check correctly ignores it: the
+boundary guard in the link pattern stops an image path from being mistaken for
+an internal link, so this file gets a MISSING-ASSET error and not a bogus
+BROKEN-LINK one.

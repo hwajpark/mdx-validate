@@ -1,0 +1,11 @@
+---
+title: A HowTo Guide With an Empty Steps List
+description: Declares HowTo schema but the steps array is empty.
+schema: HowTo
+steps: []
+---
+
+An empty `steps` array downgrades the rich result exactly like a missing one:
+the JSON-LD either emits a HowTo with no steps or the generator skips it, and
+nothing crashes either way. Conditional contracts therefore require at least
+one item by default; override with `minItems` if empty is genuinely valid.

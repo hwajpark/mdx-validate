@@ -7,7 +7,17 @@ faq:
 sources:
   - label: Official banking portal
     url: https://example.gov/banking
+relatedGuides:
+  - howto-no-steps
 ---
 
-This guide passes. Its frontmatter shapes match the contracts, and it links to a
-sibling page that actually exists: see the [HowTo example](/guides/howto-no-steps).
+This guide passes. Its frontmatter shapes match the contracts, its
+`relatedGuides` slug resolves, and it links to a sibling page that actually
+exists: see the [HowTo example](/guides/howto-no-steps), or its locale-prefixed
+twin [in Vietnamese](/vi/guides/howto-no-steps).
+
+Its hero image also exists on disk, and because the link pattern is
+boundary-guarded, the `/guides/` inside the image path is not mistaken for an
+internal link:
+
+![Opening a bank account](/images/guides/good-guide.svg)

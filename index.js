@@ -6,7 +6,9 @@
 //   - frontmatter parses as YAML
 //   - the body compiles as MDX
 //   - no HTML comments in the body (MDX rejects them)
-//   - internal links point at content that exists
+//   - internal links point at content that exists, in the body and in
+//     frontmatter slug fields like relatedGuides
+//   - referenced assets (images, downloads) exist on disk
 //   - frontmatter shapes match what your downstream code destructures
 //
 // Exit code is 0 when clean, 1 when any file fails, 2 on a config or crash error.
@@ -32,17 +34,166 @@ const MATTER_OPTS = {
   },
 };
 
+const STARTER_CONFIG = `{
+  "$comment": "Starter config written by mdx-validate --init. Point contentDir at your MDX, then declare the frontmatter shapes your code destructures.",
+  "contentDir": "content",
+  "extensions": [".mdx"],
+  "requiredFrontmatter": ["title", "description"],
+  "shapeContracts": [
+    { "field": "faq", "itemShape": ["q", "a"] }
+  ],
+  "internalLink": {
+    "pattern": "(?<![a-z0-9-])/(?:[a-z]{2,3}/)?guides/([a-z0-9-]+)(?![a-z0-9-])",
+    "resolveTargetsFrom": "content",
+    "targetExtensions": [".mdx"],
+    "extraValidSlugs": [],
+    "frontmatterFields": []
+  }
+}
+`;
+
+function runInit() {
+  const target = "mdx-validate.config.json";
+  if (fs.existsSync(target)) {
+    console.error(`${target} already exists; not overwriting. Delete it first if you want a fresh one.`);
+    process.exit(2);
+  }
+  fs.writeFileSync(target, STARTER_CONFIG);
+  console.log(`Wrote ${target}. Edit contentDir and the contracts to match your site, then run: npx mdx-validate`);
+  process.exit(0);
+}
+
 function loadConfig(configPath) {
   const p = configPath || "mdx-validate.config.json";
   if (!fs.existsSync(p)) {
-    console.error(`No config at ${p}. Pass --config <path>, or create mdx-validate.config.json.`);
-    console.error(`Start from examples/mdx-validate.config.example.json.`);
+    console.error(`No config at ${p}.`);
+    console.error(`Run "npx mdx-validate --init" to write a starter config, or pass --config <path>.`);
+    console.error(`A commented example ships at node_modules/mdx-validate/examples/mdx-validate.config.example.json.`);
     process.exit(2);
   }
   try {
     return JSON.parse(fs.readFileSync(p, "utf8"));
   } catch (e) {
     console.error(`Config at ${p} is not valid JSON: ${e.message}`);
+    process.exit(2);
+  }
+}
+
+// Count capture groups by matching the empty string: the exec result has one
+// entry per group plus the full match.
+function countCaptureGroups(pattern) {
+  return new RegExp(pattern + "|").exec("").length - 1;
+}
+
+// Validate the config shape up front so a typo produces one friendly message
+// instead of a TypeError stack halfway through the run.
+function validateConfig(cfg) {
+  const errs = [];
+  const isStr = (v) => typeof v === "string" && v.length > 0;
+  const isStrArray = (v) => Array.isArray(v) && v.every(isStr);
+
+  if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg)) {
+    errs.push(`config must be a JSON object`);
+  } else {
+    if (cfg.contentDir !== undefined && !isStr(cfg.contentDir)) {
+      errs.push(`"contentDir" must be a non-empty string`);
+    }
+    if (cfg.extensions !== undefined && !isStrArray(cfg.extensions)) {
+      errs.push(`"extensions" must be an array of strings like [".mdx"]`);
+    }
+    if (cfg.requiredFrontmatter !== undefined && !isStrArray(cfg.requiredFrontmatter)) {
+      errs.push(`"requiredFrontmatter" must be an array of field names`);
+    }
+
+    if (cfg.shapeContracts !== undefined) {
+      if (!Array.isArray(cfg.shapeContracts)) {
+        errs.push(`"shapeContracts" must be an array`);
+      } else {
+        cfg.shapeContracts.forEach((c, i) => {
+          const at = `shapeContracts[${i}]`;
+          if (!c || typeof c !== "object" || Array.isArray(c)) {
+            errs.push(`${at} must be an object like { "field": "faq", "itemShape": ["q", "a"] }`);
+            return;
+          }
+          if ("requiredWhen" in c) {
+            errs.push(`${at}: "requiredWhen" was removed in 0.2.0; use "when": { "field": ..., "equals": ... } for conditional contracts`);
+          }
+          if (!isStr(c.field)) errs.push(`${at}.field must be a non-empty string`);
+          if (!isStrArray(c.itemShape) || c.itemShape.length === 0) {
+            errs.push(`${at}.itemShape must be a non-empty array of key names`);
+          }
+          if (c.when !== undefined && (!c.when || typeof c.when !== "object" || !isStr(c.when.field) || c.when.equals === undefined)) {
+            errs.push(`${at}.when must be { "field": "...", "equals": <value> }`);
+          }
+          if (c.minItems !== undefined && (!Number.isInteger(c.minItems) || c.minItems < 0)) {
+            errs.push(`${at}.minItems must be a non-negative integer`);
+          }
+          for (const k of Object.keys(c)) {
+            if (!["field", "itemShape", "when", "minItems", "$comment"].includes(k) && k !== "requiredWhen") {
+              errs.push(`${at}: unknown key "${k}" (allowed: field, itemShape, when, minItems)`);
+            }
+          }
+        });
+      }
+    }
+
+    if (cfg.internalLink !== undefined) {
+      const il = cfg.internalLink;
+      if (!il || typeof il !== "object" || Array.isArray(il)) {
+        errs.push(`"internalLink" must be an object`);
+      } else {
+        if (!isStr(il.pattern)) {
+          errs.push(`internalLink.pattern must be a non-empty string (a regex with one capture group for the slug)`);
+        } else {
+          try {
+            if (countCaptureGroups(il.pattern) < 1) {
+              errs.push(`internalLink.pattern needs one capture group for the slug, e.g. "/guides/([a-z0-9-]+)"`);
+            }
+          } catch (e) {
+            errs.push(`internalLink.pattern is not a valid regex: ${e.message}`);
+          }
+        }
+        if (il.resolveTargetsFrom !== undefined && !isStr(il.resolveTargetsFrom)) {
+          errs.push(`internalLink.resolveTargetsFrom must be a non-empty string`);
+        }
+        if (il.targetExtensions !== undefined && !isStrArray(il.targetExtensions)) {
+          errs.push(`internalLink.targetExtensions must be an array of strings`);
+        }
+        if (il.extraValidSlugs !== undefined && !isStrArray(il.extraValidSlugs)) {
+          errs.push(`internalLink.extraValidSlugs must be an array of slug strings`);
+        }
+        if (il.frontmatterFields !== undefined && !isStrArray(il.frontmatterFields)) {
+          errs.push(`internalLink.frontmatterFields must be an array of frontmatter field names (e.g. ["relatedGuides"])`);
+        }
+      }
+    }
+
+    if (cfg.assets !== undefined) {
+      const a = cfg.assets;
+      if (!a || typeof a !== "object" || Array.isArray(a)) {
+        errs.push(`"assets" must be an object like { "pattern": "(/images/[^)\\"\\\\s]+)", "resolveFrom": "public" }`);
+      } else {
+        if (!isStr(a.pattern)) {
+          errs.push(`assets.pattern must be a non-empty string (a regex with one capture group for the asset path)`);
+        } else {
+          try {
+            if (countCaptureGroups(a.pattern) < 1) {
+              errs.push(`assets.pattern needs one capture group for the asset path`);
+            }
+          } catch (e) {
+            errs.push(`assets.pattern is not a valid regex: ${e.message}`);
+          }
+        }
+        if (!isStr(a.resolveFrom)) {
+          errs.push(`assets.resolveFrom must be the folder asset paths resolve against (e.g. "public")`);
+        }
+      }
+    }
+  }
+
+  if (errs.length) {
+    console.error(`mdx-validate: config is invalid:`);
+    for (const e of errs) console.error(`  - ${e}`);
     process.exit(2);
   }
 }
@@ -88,19 +239,29 @@ function checkHtmlComments(file, body) {
 // JSON-LD generator, a render component) destructures exactly those keys. When
 // the shape is wrong, JSON.stringify drops the unknown keys silently, so the
 // page ships with an empty FAQ block or an invalid rich result and never throws.
+//
+// A contract with "when" is conditional: once the condition matches, the field
+// is required and must carry at least one item (an empty array downgrades a
+// rich result exactly like a missing field). Override with "minItems".
 function checkShapeContracts(file, data, contracts) {
   const errs = [];
   for (const c of contracts || []) {
-    if (c.when && data[c.when.field] !== c.when.equals) continue;
+    const conditional = !!c.when;
+    if (conditional && data[c.when.field] !== c.when.equals) continue;
+    const minItems = c.minItems !== undefined ? c.minItems : conditional ? 1 : 0;
     const value = data[c.field];
     if (value === undefined || value === null) {
-      if (c.when || c.requiredWhen) {
+      if (conditional && minItems > 0) {
         errs.push({ rule: "SHAPE-MISSING", file, message: `"${c.field}" is required here but missing (expected an array of { ${c.itemShape.join(", ")} })` });
       }
       continue;
     }
     if (!Array.isArray(value)) {
       errs.push({ rule: "SHAPE", file, message: `"${c.field}" must be an array of { ${c.itemShape.join(", ")} }` });
+      continue;
+    }
+    if (value.length < minItems) {
+      errs.push({ rule: "SHAPE-EMPTY", file, message: `"${c.field}" has ${value.length} item(s) but at least ${minItems} of { ${c.itemShape.join(", ")} } required here; an empty list ships the same blank section as a missing field` });
       continue;
     }
     for (let i = 0; i < value.length; i++) {
@@ -137,6 +298,53 @@ function checkInternalLinks(file, body, validSlugs, cfg) {
   return errs;
 }
 
+// Links do not only live in the body. Frontmatter fields like relatedGuides
+// feed "related reading" widgets by slug, and a stale slug there ships a dead
+// card without ever rendering a visible link. Validate them against the same
+// slug set as body links.
+function checkFrontmatterRefs(file, data, validSlugs, cfg) {
+  if (!cfg || !Array.isArray(cfg.frontmatterFields) || cfg.frontmatterFields.length === 0) return [];
+  const errs = [];
+  for (const field of cfg.frontmatterFields) {
+    const v = data[field];
+    if (v === undefined || v === null) continue;
+    const list = Array.isArray(v) ? v : [v];
+    const broken = [];
+    for (const s of list) {
+      if (typeof s !== "string") {
+        errs.push({ rule: "BROKEN-REF", file, message: `frontmatter "${field}" must contain slug strings, got ${JSON.stringify(s)}` });
+        continue;
+      }
+      if (!validSlugs.has(s)) broken.push(s);
+    }
+    if (broken.length) {
+      errs.push({ rule: "BROKEN-REF", file, message: `frontmatter "${field}" references slug(s) with no matching content: ${broken.join(", ")}` });
+    }
+  }
+  return errs;
+}
+
+// An image reference is a wire too: the page compiles fine and ships a broken
+// image if the file was never created. Opt in with an "assets" config block;
+// each captured path is resolved against resolveFrom and must exist on disk.
+function checkAssets(file, body, cfg) {
+  if (!cfg) return [];
+  const errs = [];
+  const re = new RegExp(cfg.pattern, "g");
+  const seen = new Set();
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const ref = m[1];
+    if (!ref || seen.has(ref)) continue;
+    seen.add(ref);
+    const resolved = path.join(cfg.resolveFrom, ref);
+    if (!fs.existsSync(resolved)) {
+      errs.push({ rule: "MISSING-ASSET", file, message: `references "${ref}" but no file exists at ${resolved}` });
+    }
+  }
+  return errs;
+}
+
 async function checkMdxCompiles(file, body) {
   try {
     await compile(body);
@@ -148,8 +356,18 @@ async function checkMdxCompiles(file, body) {
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--init")) runInit();
   const ci = args.indexOf("--config");
-  const cfg = loadConfig(ci >= 0 ? args[ci + 1] : undefined);
+  let configPath;
+  if (ci >= 0) {
+    configPath = args[ci + 1];
+    if (!configPath || configPath.startsWith("--")) {
+      console.error(`--config requires a path, e.g. --config mdx-validate.config.json`);
+      process.exit(2);
+    }
+  }
+  const cfg = loadConfig(configPath);
+  validateConfig(cfg);
 
   const exts = cfg.extensions && cfg.extensions.length ? cfg.extensions : [".mdx"];
   const contentDir = cfg.contentDir || "content";
@@ -182,6 +400,8 @@ async function main() {
     allErrors.push(...checkHtmlComments(file, body));
     allErrors.push(...checkShapeContracts(file, data, cfg.shapeContracts));
     allErrors.push(...checkInternalLinks(file, body, validSlugs, cfg.internalLink));
+    allErrors.push(...checkFrontmatterRefs(file, data, validSlugs, cfg.internalLink));
+    allErrors.push(...checkAssets(file, body, cfg.assets));
     allErrors.push(...(await checkMdxCompiles(file, body)));
   }
 

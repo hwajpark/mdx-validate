@@ -1,0 +1,13 @@
+---
+title: A Guide Whose Related List Points Nowhere
+description: A frontmatter slug field references a page that does not exist.
+relatedGuides:
+  - good-guide
+  - guide-that-was-deleted
+---
+
+Links do not only live in the body. This page's `relatedGuides` frontmatter
+feeds a "related reading" widget by slug, and one of its slugs was deleted long
+ago. No visible link ever renders, so no link checker sees it; the widget just
+ships a dead card. The validator checks frontmatter slug fields against the
+same set of valid slugs as body links.
